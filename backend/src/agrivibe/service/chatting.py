@@ -4,10 +4,49 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
 
 from agrivibe.agents.orchestrator.memory import FarmerContext
+from agrivibe.agents.orchestrator.tools import SPECIALIST_ERROR, SPECIALIST_TIMEOUT
 from agrivibe.core.guardrails import start_recording
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse
 from agrivibe.service.answering import current_turn
+
+# What each specialist provides, in the words the farmer reads when it is missing.
+MISSING_LABELS = {
+    "weather": "the rain and forecast for your field",
+    "farm_context": "the satellite view of your field's health",
+    "knowledge": "the cultivation guides and records",
+    "advisory": "the final recommendation",
+}
+
+
+def missing_specialists(findings: dict, events: list[tuple[str, str]]) -> list[str]:
+    """The specialists whose information did not arrive this turn, in a stable order.
+
+    A finding with empty data means the specialist or its tool failed (or timed out). The Advisory Agent
+    writes no finding, so its timeouts and errors are read from the turn's recorded events.
+
+    Args:
+        findings: The turn's findings, by specialist name.
+        events: The turn's recorded events, as (name, detail) pairs.
+
+    Returns:
+        Names from weather, farm_context, knowledge, advisory. Empty when everything asked for arrived.
+    """
+    names = {name for name, finding in findings.items() if not finding["data"]}
+    names |= {
+        detail.split(":", 1)[0]
+        for kind, detail in events
+        if kind in {SPECIALIST_TIMEOUT, SPECIALIST_ERROR}
+    }
+    order = list(MISSING_LABELS)
+    return sorted(names, key=lambda name: order.index(name) if name in order else len(order))
+
+
+def missing_note(missing: list[str]) -> str:
+    """One plain sentence naming what is not in the answer, so the farmer is never left guessing."""
+    parts = [MISSING_LABELS.get(name, name) for name in missing]
+    listed = parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+    return f"Note: {listed} could not be checked just now, so this answer does not use that information."
 
 
 def tools_called(messages: list[BaseMessage]) -> list[str]:
@@ -71,14 +110,21 @@ class ChatService:
         )
         if self.observability is not None and trace_id is not None:
             self.observability.record_events(trace_id, events)
+        findings = result.get("findings") or {}
+        missing = missing_specialists(findings, events)
+        answer = result["messages"][-1].text
+        if missing:
+            # The orchestrator's prompt already asks it to say what is missing. This makes it certain.
+            answer = f"{answer}\n\n{missing_note(missing)}"
         return ChatResponse(
             message=message,
             user_id=user_id,
             thread_id=thread_id,
-            answer=result["messages"][-1].text,
+            answer=answer,
             tools_called=tools_called(current_turn(result["messages"])),
             requirements=result.get("requirements"),
-            findings=result.get("findings") or {},
+            findings=findings,
             trace_id=trace_id,
             guardrails=sorted({name for name, _ in events}),
+            missing=missing,
         )
