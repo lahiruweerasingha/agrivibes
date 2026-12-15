@@ -5,7 +5,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 
 from agrivibe.agents.orchestrator.memory import FarmerContext
 from agrivibe.agents.orchestrator.tools import SPECIALIST_ERROR, SPECIALIST_TIMEOUT
-from agrivibe.core.guardrails import start_recording
+from agrivibe.core.guardrails import redact_pii, start_recording
 from agrivibe.core.tracing import Observability, run_config
 from agrivibe.models.chat import ChatResponse
 from agrivibe.service.answering import current_turn
@@ -116,14 +116,16 @@ class ChatService:
         if missing:
             # The orchestrator's prompt already asks it to say what is missing. This makes it certain.
             answer = f"{answer}\n\n{missing_note(missing)}"
+        # Extension (safety net): a last sweep, so no phone or NIC number leaves in the response, whether
+        # the farmer typed it (echoed in `message`) or a farm record put it in an answer or a finding.
         return ChatResponse(
-            message=message,
+            message=redact_pii(message),
             user_id=user_id,
             thread_id=thread_id,
-            answer=answer,
+            answer=redact_pii(answer),
             tools_called=tools_called(current_turn(result["messages"])),
-            requirements=result.get("requirements"),
-            findings=findings,
+            requirements=redact_pii(result.get("requirements")),
+            findings=redact_pii(findings),
             trace_id=trace_id,
             guardrails=sorted({name for name, _ in events}),
             missing=missing,

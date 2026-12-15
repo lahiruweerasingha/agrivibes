@@ -93,6 +93,7 @@ def get_answer_service() -> AnswerService:
         checkpointer=InMemorySaver(),
         reranker=get_reranker(),
         middleware=prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT),
+        fence=settings.guardrails,
     )
     return AnswerService(rag_agent, get_tracer())
 
@@ -130,6 +131,7 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
     knowledge_agent = build_fieldoracle_agent(
         model, get_vector_store(), k=settings.search_k, reranker=get_reranker(),
         middleware=prompt_tracing(settings, "agrivibe-knowledge", KNOWLEDGE_PROMPT),
+        fence=settings.guardrails,
     )
     advisory_agent = build_advisory_agent(
         model, [*advisory_guardrails(settings), *prompt_tracing(settings, "agrivibe-advisory", ADVISORY_PROMPT)]

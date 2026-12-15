@@ -1,0 +1,2 @@
+# PDFs are binary: never convert their line endings (it breaks the xref offsets).
+*.pdf binary
