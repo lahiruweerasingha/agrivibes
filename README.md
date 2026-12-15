@@ -1,5 +1,13 @@
 # AgriVibe
 
+## Documentation
+
+- [Extension design note](docs/extension.md): case 2 (slow and broken tools) and case 3 (safety net), with
+  the alternatives considered, the trade-offs and the known limitations
+- [Architecture](docs/architecture.md): the deployment view and one chat turn, with the new parts marked
+- [Evaluation](docs/evaluation.md): tests, golden items, the gate, judge calibration and the manual scenarios
+- [Deployment guide](docs/deployment.md): EC2 with Docker Compose, cost control and teardown
+
 ## Requirements
 
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
