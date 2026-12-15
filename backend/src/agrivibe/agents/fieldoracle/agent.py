@@ -16,6 +16,7 @@ def build_fieldoracle_agent(
     checkpointer: Checkpointer = None,
     reranker: Reranker | None = None,
     middleware=(),
+    fence: bool = True,
 ):
     """Builds the RAG agent: a search tool plus a cited, structured answer.
 
@@ -26,6 +27,7 @@ def build_fieldoracle_agent(
         checkpointer: Saves each thread's messages between runs, so a follow-up
             question sees the earlier turns. Runs must then pass a `thread_id`.
         reranker: Re-scores each search's hits with a cross-encoder. None turns reranking off.
+        fence: Strip instruction-like lines from retrieved passages (extension: safety net).
 
     Returns:
         A compiled agent graph. Its result holds the full message history under
@@ -33,7 +35,7 @@ def build_fieldoracle_agent(
     """
     return create_agent(
         model,
-        tools=[make_search_tool(vector_store, k, reranker)],
+        tools=[make_search_tool(vector_store, k, reranker, fence=fence)],
         system_prompt=SYSTEM_PROMPT,
         response_format=CitedAnswer,
         middleware=list(middleware),
