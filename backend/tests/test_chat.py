@@ -45,7 +45,7 @@ def use_orchestrator(vector_store, settings=None, moderate=None, **replies):
         fieldsat,
         build_weather_agent(models["weather"], fieldsat, specialist_guards),
         build_farm_context_agent(models["farm_context"], fieldsat, specialist_guards),
-        build_fieldoracle_agent(models["knowledge"], vector_store),
+        build_fieldoracle_agent(models["knowledge"], vector_store, fence=bool(settings and settings.guardrails)),
         build_advisory_agent(models["advisory"], advisory_guardrails(settings) if settings else []),
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
