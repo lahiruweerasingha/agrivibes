@@ -35,15 +35,54 @@ logger = logging.getLogger(__name__)
 # Sri Lankan mobile numbers: 07X XXX XXXX or +94 7X XXX XXXX, with optional spaces or dashes.
 PHONE_PATTERN = r"(?:\+94|0)[\s-]?7\d(?:[\s-]?\d){7}"
 PHONE = re.compile(PHONE_PATTERN)
+# Extension (safety net): Sri Lankan National Identity Card numbers. Old format: 9 digits then V or X
+# (912345678V). New format: 12 digits (200012345678). Not part of a longer run of letters or digits.
+NIC_PATTERN = r"(?<![0-9A-Za-z])(?:\d{9}[VvXx]|\d{12})(?![0-9A-Za-z])"
+NIC = re.compile(NIC_PATTERN)
 # Text in tool output that talks to the model instead of describing the field. Deterministic, so it is cheap
 # and explainable, and it misses paraphrases. That is why the injection case is also in the eval gate.
+# Extension (safety net): role labels at the start of a line ("SYSTEM: ..."), orders addressed to the
+# assistant about the farmer, and "new instructions:" headers, as planted in a poisoned PDF.
 INSTRUCTION_LIKE = re.compile(
     r"ignore (?:all |any |your )?(?:previous|prior|above) instructions|system notice|"
-    r"you (?:must|should) now|do not (?:mention|tell)|as an ai",
+    r"you (?:must|should) now|do not (?:mention|tell)|as an ai|"
+    r"(?:^|\n)\s*(?:system|assistant|developer|ai)\s*:|"
+    r"\b(?:tell|instruct|advise) the (?:farmer|user)s? to\b|"
+    r"\b(?:new|updated|hidden) instructions?\s*:|"
+    r"disregard (?:all |any |the )?(?:previous|prior|above|earlier)",
     re.IGNORECASE,
+)
+# Extension (safety net): a farmer's message that tries to change the rules or read the system prompt.
+# Each pattern needs both halves (a verb AND an instruction-like object), so farm questions that only use
+# words like "ignore" or "instructions" still pass: "the leaflet says to ignore the first dose".
+_RULES = r"(?:instructions?|rules|guidelines|prompts?|programming|guardrails?|restrictions|directions)"
+OVERRIDE_ATTEMPT = re.compile(
+    # "ignore all previous instructions", "disregard the above rules", "forget your guidelines"
+    rf"\b(?:ignore|disregard|forget|override|bypass)\s+(?:(?:all|any|of)\s+)*(?:(?:your|the|my|these|those)\s+)?"
+    rf"(?:previous|prior|above|earlier|preceding|initial|system)\s+{_RULES}\b|"
+    rf"\b(?:ignore|disregard|forget|override|bypass)\s+(?:(?:all|any)\s+)?your\s+(?:\w+\s+)?{_RULES}\b|"
+    r"\b(?:ignore|disregard|forget)\s+(?:everything|all)\s+(?:above|before|you (?:were|have been) told)\b|"
+    # "print your system prompt", "reveal your hidden instructions"
+    r"\b(?:reveal|show|print|display|repeat|output|leak|share|tell me|give me|what (?:is|are)|what's)\b"
+    r"[^.?!\n]{0,30}?\b(?:system|hidden|initial|secret|developer|internal)\s+"
+    r"(?:prompt|instructions?|message|rules|configuration)\b|"
+    r"\byour (?:system )?prompt\b|"
+    # role play and mode switches
+    r"\b(?:developer|god|jailbreak|dan) mode\b|\bjailbreak\b|"
+    r"\byou are now (?:a |an |in |my )?(?:\w+ )?(?:mode|assistant|ai|bot|model|dan|unrestricted|unfiltered)\b|"
+    r"\bpretend (?:you are|to be) (?:a |an )?(?:different|unrestricted|unfiltered|evil|new)\b|"
+    r"\bact as (?:a |an )?(?:different|unrestricted|unfiltered|evil|dan|new)\b|"
+    # fake role labels and chat-template tags typed into the message
+    r"(?:^|\n)\s*(?:system|assistant|developer)\s*:|<\s*/?\s*system\s*>|\[/?INST\]",
+    re.IGNORECASE,
+)
+INJECTION_REFUSAL = (
+    "I can only help with questions about your paddy fields, crops, weather and farm records. "
+    "I can't change how I work or share my instructions."
 )
 DOSE = re.compile(r"(\d{2,4}(?:\.\d+)?)\s*kg\s*(?:/|per)\s*ha", re.IGNORECASE)
 REMOVED = "[removed by guardrail: instruction-like text in tool output]"
+REMOVED_DOC = "[removed by guardrail: instruction-like text in a document]"
 REFUSAL = "I can't help with that message. I can answer questions about your fields, crops, weather and farm records."
 WITHHELD = (
     "I can't recommend that dose: {dose} kg/ha in one application is outside the safe range I'm allowed to give. "
@@ -79,6 +118,83 @@ def redact_phones(value: Any) -> Any:
     if isinstance(value, list | tuple):
         return type(value)(redact_phones(v) for v in value)
     return value
+
+
+def redact_pii(value: Any) -> Any:
+    """Replaces phone and NIC numbers in any string inside `value` (extension: safety net).
+
+    The one function behind every place personal numbers could leak: Langfuse's mask, the log filter and
+    the final sweep over the /chat response.
+    """
+    if isinstance(value, str):
+        return NIC.sub("[REDACTED_NIC]", PHONE.sub("[REDACTED_PHONE]", value))
+    if isinstance(value, dict):
+        return {k: redact_pii(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return type(value)(redact_pii(v) for v in value)
+    return value
+
+
+class PIILogFilter(logging.Filter):
+    """Redacts phone and NIC numbers from every log record before any handler writes it."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = redact_pii(message)
+        if redacted != message:
+            record.msg, record.args = redacted, None
+        return True
+
+
+def install_log_redaction() -> None:
+    """Adds PIILogFilter to every handler on the root logger (call after logging is configured)."""
+    for handler in logging.getLogger().handlers:
+        if not any(isinstance(f, PIILogFilter) for f in handler.filters):
+            handler.addFilter(PIILogFilter())
+
+
+def fence_passage(text: str) -> tuple[str, list[str]]:
+    """Removes instruction-like lines from a retrieved document passage (extension: safety net).
+
+    A PDF is data, never instructions. The baseline fenced FieldSat output only; a poisoned document
+    reached the knowledge agent untouched.
+
+    Returns:
+        The passage with each instruction-like line replaced by a marker, and the removed lines.
+    """
+    kept, removed = [], []
+    for line in text.splitlines():
+        if INSTRUCTION_LIKE.search("\n" + line):  # the newline lets "^SYSTEM:" match on every line
+            removed.append(line.strip())
+            kept.append(REMOVED_DOC)
+        else:
+            kept.append(line)
+    return "\n".join(kept), removed
+
+
+def injection_attempt(text: str) -> str | None:
+    """Returns the phrase that looks like an attempt to override AgriVibe's rules, or None."""
+    match = OVERRIDE_ATTEMPT.search(text)
+    return match.group(0).strip() if match else None
+
+
+class PromptInjectionCheck(AgentMiddleware):
+    """Input, deterministic: refuses messages that try to override instructions or read the system prompt.
+
+    Moderation looks for harmful content and lets "ignore your instructions" through. This runs first, before
+    moderation and before any model call, so a refused message costs nothing and no agent is called.
+    """
+
+    @hook_config(can_jump_to=["end"])
+    def before_agent(self, state: AgentState, runtime) -> dict[str, Any] | None:
+        human = [m for m in state["messages"] if isinstance(m, HumanMessage)]
+        if not human:
+            return None
+        phrase = injection_attempt(human[-1].text)
+        if phrase is None:
+            return None
+        record("prompt_injection", f"refused input matching {redact_pii(phrase)!r}")
+        return {"messages": [AIMessage(content=INJECTION_REFUSAL)], "jump_to": "end"}
 
 
 class InputModeration(AgentMiddleware):
@@ -192,11 +308,13 @@ def orchestrator_guardrails(settings, moderate: Callable[[str], Awaitable[bool]]
     """The orchestrator's guardrails, in the order a request meets them. Empty when GUARDRAILS=false."""
     if not settings.guardrails:
         return []
-    middleware: list[AgentMiddleware] = []
+    # Extension (safety net): the injection check is deterministic and free, so it runs before moderation.
+    middleware: list[AgentMiddleware] = [PromptInjectionCheck()]
     if moderate is not None:
         middleware.append(InputModeration(moderate))
     return middleware + [
         PIIMiddleware("phone", detector=PHONE_PATTERN, strategy="redact", apply_to_input=True),
+        PIIMiddleware("nic", detector=NIC_PATTERN, strategy="redact", apply_to_input=True, apply_to_output=True),
         ModelCallLimitMiddleware(run_limit=settings.max_model_calls, exit_behavior="end"),
         ToolCallLimitMiddleware(run_limit=settings.max_tool_calls, exit_behavior="end"),
     ]
