@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -57,6 +57,28 @@ class Settings(BaseSettings):
     # Limits per chat turn, so a confused orchestrator cannot loop and burn tokens.
     max_model_calls: int = 12
     max_tool_calls: int = 10
+
+    # Extension, slow and broken tools: how long one specialist may run before the orchestrator carries on
+    # without it. A healthy specialist takes about 5 to 15 s (two model calls and one FieldSat call), so the
+    # default leaves room for a slow Copernicus answer without letting one tool hold the farmer for minutes.
+    specialist_timeout_s: float = 30.0
+    # How long a successful read-only FieldSat result (list_fields, weather, satellite) is reused. Weather and
+    # satellite data change on the scale of hours, so five minutes is fresh enough. 0 turns the cache off.
+    tool_cache_ttl_s: float = 300.0
+
+    @field_validator("specialist_timeout_s")
+    @classmethod
+    def _positive_timeout(cls, value: float) -> float:
+        if value <= 0:
+            raise ValueError(f"SPECIALIST_TIMEOUT_S must be a number of seconds above 0, got {value}")
+        return value
+
+    @field_validator("tool_cache_ttl_s")
+    @classmethod
+    def _non_negative_ttl(cls, value: float) -> float:
+        if value < 0:
+            raise ValueError(f"TOOL_CACHE_TTL_S must be 0 (cache off) or a positive number of seconds, got {value}")
+        return value
 
     # Lesson 3: the LLM-as-judge used by evals/ and post-deployment evaluation. Pin it; change it on purpose.
     judge_model: str = "openai:gpt-5.6-luna"

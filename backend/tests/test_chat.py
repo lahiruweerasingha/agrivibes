@@ -128,9 +128,12 @@ def test_a_failing_specialist_does_not_end_the_chat(client, vector_store):
 
     body = chat(client, "Has it rained on my Minneriya field?")
 
-    assert body["answer"] == "The weather data is unavailable right now."
+    assert body["answer"].startswith("The weather data is unavailable right now.")
     assert body["findings"]["weather"]["summary"].startswith("This agent failed")
     assert body["findings"]["weather"]["data"] == {}
+    # Extension (slow and broken tools): the failure is named in `missing` and in the answer itself.
+    assert body["missing"] == ["weather"]
+    assert "rain and forecast for your field could not be checked" in body["answer"]
 
 
 def test_follow_up_keeps_the_conversation(client, vector_store):
