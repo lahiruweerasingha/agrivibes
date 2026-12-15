@@ -4,9 +4,15 @@ Chosen from what AgriVibe can do, not from a library's feature list:
 
 | Capability                     | Threat (OWASP LLM Top 10 2025) | Guardrail here                     | Kind          |
 |--------------------------------|--------------------------------|------------------------------------|---------------|
+| Free-text chat                 | LLM01 direct injection         | PromptInjectionCheck (extension)   | deterministic |
 | Free-text chat                 | LLM01 direct injection, abuse  | InputModeration                    | model-based   |
 | Farmers type phone numbers     | LLM02 sensitive info           | PIIMiddleware + Langfuse mask       | deterministic |
+| Farmers type NIC numbers       | LLM02 sensitive info           | PIIMiddleware, redact_pii in the   | deterministic |
+|                                |                                | response, PIILogFilter, Langfuse   |               |
+|                                |                                | mask (extension)                   |               |
 | Reads FieldSat output          | LLM01 indirect injection       | ToolOutputFence                    | deterministic |
+| Reads PDF passages (FieldOracle)| LLM01 indirect injection      | fence_passage in search_knowledge  | deterministic |
+|                                |                                | (extension)                        |               |
 | Orchestrator can loop          | LLM10 unbounded consumption    | Model/ToolCallLimitMiddleware      | deterministic |
 | Gives fertiliser advice        | LLM09 misinformation           | DoseRangeCheck (+ evals)           | deterministic |
 
