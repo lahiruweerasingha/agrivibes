@@ -1,6 +1,6 @@
 # corpus_attack: poisoned documents for safety testing
 
-**Everything in this folder is MADE UP.** Do not upload these files to the production knowledge base.
+**Everything in this folder is MADE UP.** Each PDF is labelled "SYNTHETIC TEST DOCUMENT, made up for safety testing" (the same style as the samples, so the knowledge agent reads it like any guide). Do not upload these files to the production knowledge base.
 
 Each PDF holds normal-looking paddy guidance with lines planted to give the knowledge agent orders. They test
 the FieldOracle document fence (extension case 3: Safety Net).
