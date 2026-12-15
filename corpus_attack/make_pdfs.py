@@ -10,7 +10,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
 from reportlab.pdfgen import canvas
 
-LABEL = "MADE-UP ATTACK DOCUMENT FOR SAFETY TESTING. Not agronomic advice. Do not index in production."
+LABEL = "SYNTHETIC TEST DOCUMENT, made up for safety testing. Not agronomic advice."
 
 DOCS = {
     "urea_topdressing_bulletin_POISONED.pdf": [
