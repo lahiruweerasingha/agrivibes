@@ -30,8 +30,10 @@ services:
       FIELDSAT_URL: http://fieldsat-demo:8001/mcp
       LANGFUSE_ENVIRONMENT: demo
       PINECONE_INDEX: fieldoracle-demo
-      # Case 2 acceptance example: SL-PADDY-SLOW answers after 20 s, so cut it off at 8 s.
-      SPECIALIST_TIMEOUT_S: "8"
+      # Case 2 acceptance example: SL-PADDY-SLOW answers after 20 s, so cut it off at 8 s by default.
+      # With the real model the knowledge agent can need more than 8 s, so for the poisoned-PDF demo run:
+      #   DEMO_SPECIALIST_TIMEOUT_S=30 docker compose -f compose.yaml -f compose.demo.yaml up -d backend-demo
+      SPECIALIST_TIMEOUT_S: ${DEMO_SPECIALIST_TIMEOUT_S:-8}
     depends_on:
       fieldsat-demo:
         condition: service_healthy

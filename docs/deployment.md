@@ -45,8 +45,9 @@ EC2 → Launch instance:
 | Setting | Value | Why |
 |---|---|---|
 | Name | `agrivibe-prod` | |
+| Region | Asia Pacific (Mumbai) `ap-south-1` | closest to Sri Lanka |
 | AMI | Ubuntu Server 24.04 LTS (x86_64) | `deploy/ec2-setup.sh` targets it |
-| Type | `t3.medium` (2 vCPU, 4 GB) | three Python services plus image builds; about $1 a day |
+| Type | `m7i-flex.large` (2 vCPU, 8 GB), free-tier eligible on new accounts; or `t3.medium` (2 vCPU, 4 GB) | two stacks of three Python services plus image builds; about $1–1.5 a day |
 | Key pair | yours | SSH access |
 | Storage | 20 GB gp3 | images and build cache |
 | Security group | new, `agrivibe-sg`, rules below | only the frontend is public |
@@ -174,6 +175,14 @@ bash deploy/index-pdfs.sh backend-demo \
 ```
 
 `corpus_attack/` reaches `main` with the safety-net PR.
+
+The demo backend cuts each specialist off after 8 s, so the slow field shows the timeout. With the real model the
+knowledge agent can need more than 8 s, so switch to 30 s before showing the poisoned-PDF examples, and back again:
+
+```bash
+DEMO_SPECIALIST_TIMEOUT_S=30 docker compose -f compose.yaml -f compose.demo.yaml up -d backend-demo   # PDF demo
+docker compose -f compose.yaml -f compose.demo.yaml up -d backend-demo                               # back to 8 s
+```
 
 Failure scenario, FieldSat stopped mid-question:
 
