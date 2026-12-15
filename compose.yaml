@@ -1,10 +1,25 @@
 name: agrivibes
 
+# Production settings (project spec, Part C):
+# - only the frontend publishes a port; backend and FieldSat are reachable inside this network only;
+# - secrets come from .env on the server (env_file), never from the image or the repository;
+# - uvicorn runs without --reload (see backend/Dockerfile), one worker;
+# - Langfuse traces are tagged "production" unless LANGFUSE_ENVIRONMENT says otherwise;
+# - the frontend waits up to 180 s for the backend (a decision question can take two minutes);
+# - logs rotate, so a long-running server cannot fill its disk.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   fieldsat:
     build: ./fieldsat
     env_file: .env
     restart: unless-stopped
+    logging: *logging
 
   backend:
     build: ./backend
@@ -16,6 +31,7 @@ services:
       fieldsat:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   frontend:
     build: ./frontend
@@ -29,3 +45,4 @@ services:
     ports:
       - "${FRONTEND_PORT:-7860}:7860"
     restart: unless-stopped
+    logging: *logging
