@@ -1,0 +1,53 @@
+# A private demo stack, next to production, for the demo video and the failure scenarios.
+#
+#   docker compose -f compose.yaml -f compose.demo.yaml up -d --build
+#
+# It adds a second FieldSat in demo mode (the test fields SL-PADDY-SLOW, -SAT-FAIL, -WEATHER-FAIL, -POOR and
+# -INJECT), a backend that talks to it, and a frontend that listens on the server's loopback only. Open it
+# through an SSH tunnel: ssh -L 7861:127.0.0.1:7861 ubuntu@<server>, then http://localhost:7861.
+#
+# Production is untouched: the public frontend on 7860 still uses live FieldSat data and the production
+# Pinecone index. The demo backend uses its own index (fieldoracle-demo) so the poisoned PDFs from
+# corpus_attack/ never reach the production knowledge base, and its traces are tagged "demo" in Langfuse.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  fieldsat-demo:
+    build: ./fieldsat
+    command: ["python", "-m", "fieldsat", "--demo", "--transport", "http", "--host", "0.0.0.0", "--port", "8001"]
+    restart: unless-stopped
+    logging: *logging
+
+  backend-demo:
+    build: ./backend
+    env_file: .env
+    environment:
+      FIELDSAT_URL: http://fieldsat-demo:8001/mcp
+      LANGFUSE_ENVIRONMENT: demo
+      PINECONE_INDEX: fieldoracle-demo
+      # Case 2 acceptance example: SL-PADDY-SLOW answers after 20 s, so cut it off at 8 s.
+      SPECIALIST_TIMEOUT_S: "8"
+    depends_on:
+      fieldsat-demo:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  frontend-demo:
+    build: ./frontend
+    environment:
+      AGRIVIBE_API: http://backend-demo:8000
+      AGRIVIBE_BACKEND_MODE: lesson2
+      AGRIVIBE_TIMEOUT: "180"
+    depends_on:
+      backend-demo:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:7861:7860"  # loopback only: never public
+    restart: unless-stopped
+    logging: *logging
