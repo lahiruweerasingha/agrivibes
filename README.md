@@ -39,6 +39,34 @@ docker compose up -d --build
 
 The app runs at http://localhost:7860.
 
+## Extension: slow and broken tools
+
+One slow FieldSat provider used to hold every farmer for 20+ seconds, a broken one produced a confusing answer,
+and the same lookups ran again and again. The backend now:
+
+- gives each specialist a **time limit**. On timeout the orchestrator carries on with the evidence that did arrive;
+- returns **`missing`** from `POST /chat`: the specialists that failed or timed out (`weather`, `farm_context`,
+  `knowledge`, `advisory`), empty when everything worked. The answer also ends with a note naming what is missing;
+- **caches** successful results of FieldSat's read-only tools (`list_fields`, `get_weather_context`,
+  `get_satellite_analysis`), keyed by tool name and arguments. Failed calls are never cached.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `SPECIALIST_TIMEOUT_S` | `30` | Seconds one specialist may run. Must be above 0. |
+| `TOOL_CACHE_TTL_S` | `300` | Seconds a read-only FieldSat result is reused. `0` turns the cache off. Must not be negative. |
+
+An invalid value stops the backend at startup with an error naming the variable.
+
+Try it against FieldSat in demo mode (its `SL-PADDY-SLOW` field answers after 20 s):
+
+```bash
+cd fieldsat && uv run fieldsat --demo --transport http --port 8001
+cd backend && SPECIALIST_TIMEOUT_S=8 uv run fastapi dev
+# then ask: "Should I spray fungicide on SL-PADDY-SLOW this week?"
+```
+
+The resilience golden items need the same limit: `SPECIALIST_TIMEOUT_S=8 uv run python -m evals.run_evals --set resilience --runs 1`.
+
 ## Extension: safety net
 
 A cooperative wants AgriVibe on a messaging app. The baseline guardrails (moderation, phone redaction and a fence

@@ -28,6 +28,7 @@ from agrivibe.core.guardrails import (
     specialist_guardrails,
 )
 from agrivibe.core.llm import create_chat_model
+from agrivibe.core.tool_cache import ToolCache
 from agrivibe.service.chatting import ChatService
 from agrivibe.service.knowledge import KnowledgeService
 from tests.fakes import FakeVectorStore, load_fake_fieldsat
@@ -81,16 +82,21 @@ async def build_service(settings: Settings, use_pinecone: bool, vector_store=Non
     guards = specialist_guardrails(settings)
     moderate = (openai_moderation(settings.openai_api_key.get_secret_value(), settings.moderation_model)
                 if settings.moderation else None)
+    # Extension (slow and broken tools): the same time limit and tool cache as production. The resilience
+    # items use the fake SL-PADDY-SLOW field (20 s delay), so run them with SPECIALIST_TIMEOUT_S=8.
+    cache = ToolCache(settings.tool_cache_ttl_s)
     orchestrator = build_orchestrator(
         model,
         fieldsat,
-        build_weather_agent(model, fieldsat, guards),
-        build_farm_context_agent(model, fieldsat, guards),
+        build_weather_agent(model, fieldsat, guards, cache=cache),
+        build_farm_context_agent(model, fieldsat, guards, cache=cache),
         build_fieldoracle_agent(model, vector_store, k=settings.search_k, fence=settings.guardrails),
         build_advisory_agent(model, advisory_guardrails(settings)),
         checkpointer=InMemorySaver(),
         store=InMemoryStore(),
         guardrails=orchestrator_guardrails(settings, moderate),
+        specialist_timeout_s=settings.specialist_timeout_s,
+        tool_cache=cache,
     )
     return ChatService(orchestrator)
 

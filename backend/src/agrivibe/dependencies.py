@@ -32,6 +32,7 @@ from agrivibe.core.guardrails import (
 from agrivibe.core.llm import create_chat_model
 from agrivibe.core.mcp import FieldSat
 from agrivibe.core.reranker import Reranker
+from agrivibe.core.tool_cache import ToolCache
 from agrivibe.core.tracing import Observability, create_observability, create_tracer, prompt_tracing
 from agrivibe.db.vectorstore import create_vector_store
 from agrivibe.service.answering import AnswerService
@@ -111,13 +112,19 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
         The service behind POST /chat.
     """
     model = create_chat_model(settings)
+    # Extension (slow and broken tools): one cache for every read-only FieldSat result, shared by all agents.
+    tool_cache = ToolCache(settings.tool_cache_ttl_s)
     # Lesson 3: the guardrails each agent needs (core/guardrails.py). GUARDRAILS=false leaves only the error counter.
     specialist_guards = specialist_guardrails(settings)
     weather_agent = build_weather_agent(
-        model, fieldsat, [*specialist_guards, *prompt_tracing(settings, "agrivibe-weather", fieldsat.prompt(WEATHER_PROMPT))]
+        model, fieldsat,
+        [*specialist_guards, *prompt_tracing(settings, "agrivibe-weather", fieldsat.prompt(WEATHER_PROMPT))],
+        cache=tool_cache,
     )
     farm_context_agent = build_farm_context_agent(
-        model, fieldsat, [*specialist_guards, *prompt_tracing(settings, "agrivibe-farm-context", fieldsat.prompt(FARM_PROMPT))]
+        model, fieldsat,
+        [*specialist_guards, *prompt_tracing(settings, "agrivibe-farm-context", fieldsat.prompt(FARM_PROMPT))],
+        cache=tool_cache,
     )
     # A second FieldOracle, without a checkpointer: as a specialist it starts fresh on every call.
     # It searches the same way /ask does: vector search, then the cross-encoder.
@@ -145,6 +152,8 @@ def build_chat_service(settings: Settings, fieldsat: FieldSat) -> ChatService:
             openai_moderation(settings.openai_api_key.get_secret_value(), settings.moderation_model)
             if settings.moderation else None,
         ), *prompt_tracing(settings, "agrivibe-orchestrator", fieldsat.prompt(ORCHESTRATOR_PROMPT))],
+        specialist_timeout_s=settings.specialist_timeout_s,
+        tool_cache=tool_cache,
     )
     tags = [f"guardrails:{'on' if settings.guardrails else 'off'}"]
     return ChatService(orchestrator, observability=get_observability(), tags=tags)
