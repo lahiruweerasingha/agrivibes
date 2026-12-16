@@ -64,6 +64,30 @@ Langfuse and FieldSat calls Copernicus and Open-Meteo.
 
 Optional: allocate an **Elastic IP** and associate it with the instance, so the URL survives a stop and start.
 
+### 3b. Or: a Google Cloud VM (an "equivalent virtual server")
+
+Part C allows "AWS EC2 or an equivalent virtual server". The same `compose.yaml` and steps 5–9 work unchanged on
+a Google Cloud Compute Engine VM. `deploy/gcp-setup.sh` creates everything from Google Cloud Shell:
+
+```bash
+SSH_PUBKEY="ssh-ed25519 AAAA... you@laptop" SSH_SOURCE=203.0.113.7/32 bash deploy/gcp-setup.sh
+```
+
+| AWS piece | Google Cloud equivalent in the script |
+|---|---|
+| `t3.medium` / `m7i-flex.large` in Mumbai | `e2-standard-2` (2 vCPU, 8 GB) in `asia-south1-a` (Mumbai), Ubuntu 24.04, 30 GB disk |
+| Security group `agrivibe-sg` | firewall rules on the network tag `agrivibe`: allow 7860 from anywhere; allow 22 from `SSH_SOURCE` only; deny 22, 3389, 8000, 8001 and 7861 from anywhere else (priority 950, above the default `default-allow-ssh` rule) |
+| Elastic IP | the static address `agrivibe-ip` |
+| AWS budget alert | a Cloud Billing budget with alerts at 50%, 80% and 100% |
+| User data | a startup script that runs `deploy/ec2-setup.sh` once (Docker, swap, clone) |
+
+If your home IP changes often, set `SSH_SOURCE` to your ISP's address block rather than one address. It is still
+far narrower than `0.0.0.0/0`. Then log in with `ssh ubuntu@<static-ip>` and continue at step 5.
+
+Teardown: `gcloud compute instances delete agrivibe-prod --zone asia-south1-a`, then
+`gcloud compute addresses delete agrivibe-ip --region asia-south1` (a reserved IP is billed while unattached), then
+delete the `agrivibe-*` firewall rules.
+
 ## 4. Install Docker and the code
 
 ```bash

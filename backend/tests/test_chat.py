@@ -1,4 +1,5 @@
 import asyncio
+from datetime import date
 
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
@@ -265,6 +266,7 @@ def test_a_decision_ends_with_the_advisory_agent(client, vector_store):
     # The Advisory Agent was sent the decision and all three findings from central memory.
     sent = models["advisory"].received[0][-1].text
     assert "Decision to make: Should the farmer spray fungicide this week?" in sent
+    assert f"Today's date: {date.today().isoformat()}" in sent
     # Each finding arrives as its summary, then its data as JSON.
     assert "farm_context:\nNDVI fell 15.2% in 14 days.\nData: {" in sent
     assert '"ndvi_change_percentage": -15.2' in sent

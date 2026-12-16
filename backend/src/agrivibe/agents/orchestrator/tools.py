@@ -9,6 +9,7 @@ specialist's report to the findings.
 import asyncio
 import json
 import logging
+from datetime import date
 
 from langchain.messages import ToolMessage
 from langchain.tools import BaseTool, ToolRuntime, tool
@@ -222,6 +223,8 @@ def make_specialist_tools(
         findings = runtime.state.get("findings") or {}
         evidence = "\n\n".join(f"{name}:\n{as_text(finding)}" for name, finding in findings.items())
         task = brief(
+            # Found in manual evaluation: without today's date the agent advised waiting for a date already past.
+            f"Today's date: {date.today().isoformat()}\n\n"
             f"Decision to make: {decision}\n\nEvidence:\n{evidence or 'None. No specialist was asked.'}",
             runtime.state.get("requirements"),
         )
