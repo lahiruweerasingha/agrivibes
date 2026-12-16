@@ -1,12 +1,15 @@
 # AgriVibe
 
+- **Deployed app:** https://73c61657de900252a4.gradio.live (only the frontend is public)
+- **Demo video:** [Google Drive folder](https://drive.google.com/drive/folders/1rwGTTIW91_2CsLzR8gfTCCmW7v0NaNsO?usp=sharing)
+
 ## Documentation
 
 - [Extension design note](docs/extension.md): case 2 (slow and broken tools) and case 3 (safety net), with
   the alternatives considered, the trade-offs and the known limitations
 - [Architecture](docs/architecture.md): the deployment view and one chat turn, with the new parts marked
 - [Evaluation](docs/evaluation.md): tests, golden items, the gate, judge calibration and the manual scenarios
-- [Deployment guide](docs/deployment.md): EC2 with Docker Compose, cost control and teardown
+- [Deployment guide](docs/deployment.md): EC2 or a Google Cloud VM with Docker Compose, cost control and teardown
 
 ## Requirements
 
