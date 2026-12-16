@@ -21,7 +21,7 @@ flowchart LR
     be -- "MCP over HTTP" --> fs
     env -. env_file .-> be
     env -. env_file .-> fs
-    be --> openai["OpenAI<br/>gpt-5.6-luna · embeddings · moderation"]
+    be --> openai["OpenAI<br/>gpt-6-luna · embeddings · moderation"]
     be --> pc["Pinecone<br/>fieldoracle index + reranker"]
     be --> lf["Langfuse<br/>traces, masked; scores"]
     fs --> cop["Copernicus<br/>Sentinel-2 NDVI"]
