@@ -33,7 +33,7 @@ frontend listens on `127.0.0.1:7861` only, so it is reached through an SSH tunne
 Do these before creating the server.
 
 1. **OpenAI spend limit:** set a monthly budget on the project the key belongs to. Expected use for testing,
-   evals and the demo is about $5–10 (gpt-5.6-luna at $0.20 per million input tokens and $1.20 per million output tokens).
+   evals and the demo is about $5–10 (gpt-6-luna at $0.10 per million input tokens and $0.50 per million output tokens).
 2. **AWS budget alert:** Billing → Budgets → Create budget → Cost budget, monthly, **$25**, with email alerts
    at 50%, 80% and 100% actual and at 100% forecast.
 3. **Teardown plan:** see section 9. Put the teardown date (after the viva) in your calendar now.
