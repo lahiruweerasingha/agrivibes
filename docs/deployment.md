@@ -88,6 +88,22 @@ Teardown: `gcloud compute instances delete agrivibe-prod --zone asia-south1-a`, 
 `gcloud compute addresses delete agrivibe-ip --region asia-south1` (a reserved IP is billed while unattached), then
 delete the `agrivibe-*` firewall rules.
 
+### 3c. Or: GitHub Codespaces (free, but not always on)
+
+A stopgap when no server is available: no card and no laptop needed, but **not** an equivalent virtual server. A
+codespace stops when idle, and a free account gets 120 core-hours a month (about 60 hours on 2 cores). It runs the
+same `compose.yaml`.
+
+1. Add the six keys from `.env.example` as Codespaces secrets at <https://github.com/settings/codespaces>, and give
+   each one access to your fork. Set `LANGFUSE_BASE_URL` too if your Langfuse project is not on the default host.
+2. On the fork: **Code → Codespaces → Create codespace on main**. `.devcontainer/devcontainer.json` starts Docker and
+   runs `deploy/codespaces-start.sh`, which writes a private `.env` from the secrets, starts the stack, makes **only**
+   port 7860 public and prints the link, `https://<codespace-name>-7860.app.github.dev`.
+3. To bring a stopped codespace back, open it from <https://github.com/codespaces>. The start script runs again and
+   the link stays the same while the codespace exists.
+
+Skip sections 4 to 6: the start script does them. Delete the codespace when you no longer need it.
+
 ## 4. Install Docker and the code
 
 ```bash

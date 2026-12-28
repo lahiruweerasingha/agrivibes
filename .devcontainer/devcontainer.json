@@ -1,0 +1,21 @@
+{
+  "name": "AgriVibe",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "hostRequirements": { "cpus": 2 },
+  "forwardPorts": [7860],
+  "portsAttributes": { "7860": { "label": "AgriVibe", "onAutoForward": "notify" } },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "secrets": {
+    "OPENAI_API_KEY": { "description": "OpenAI key (required)" },
+    "PINECONE_API_KEY": { "description": "Pinecone key (required)" },
+    "COPERNICUS_CLIENT_ID": { "description": "Copernicus OAuth client id (required)" },
+    "COPERNICUS_CLIENT_SECRET": { "description": "Copernicus OAuth client secret (required)" },
+    "LANGFUSE_PUBLIC_KEY": { "description": "Langfuse public key (required)" },
+    "LANGFUSE_SECRET_KEY": { "description": "Langfuse secret key (required)" }
+  },
+  "postStartCommand": "bash deploy/codespaces-start.sh"
+}
