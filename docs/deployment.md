@@ -101,6 +101,8 @@ same `compose.yaml`.
    port 7860 public and prints the link, `https://<codespace-name>-7860.app.github.dev`.
 3. To bring a stopped codespace back, open it from <https://github.com/codespaces>. The start script runs again and
    the link stays the same while the codespace exists.
+4. If the link asks visitors to sign in to GitHub, the port is still private: **Ports** tab, right-click 7860,
+   **Port Visibility → Public**.
 
 Skip sections 4 to 6: the start script does them. Delete the codespace when you no longer need it.
 
