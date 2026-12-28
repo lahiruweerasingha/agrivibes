@@ -1,6 +1,7 @@
 # AgriVibe
 
-- **Deployed app:** https://73c61657de900252a4.gradio.live (only the frontend is public)
+- **Deployed app:** https://scaling-telegram-jj5vxpg945rgfq9px-7860.app.github.dev (GitHub Codespaces; only the
+  frontend is public). It stops when idle, so it may need starting first.
 - **Demo video:** [Google Drive folder](https://drive.google.com/drive/folders/1rwGTTIW91_2CsLzR8gfTCCmW7v0NaNsO?usp=sharing)
 
 ## Documentation
